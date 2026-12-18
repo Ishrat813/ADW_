@@ -1,0 +1,1 @@
+(async()=>{const p=await getProducts();const ids=Store.wishlist();const grid=document.getElementById('wishlist-grid');const list=p.filter(x=>ids.includes(x.id));grid.innerHTML=list.length?list.map(productCard).join(''):'<div class="empty">Your wishlist is empty. Save pieces you love while browsing.</div>'})();
