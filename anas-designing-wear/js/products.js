@@ -10,16 +10,38 @@ window.DEMO_PRODUCTS=[
 {id:'ADW-008',name:'Classic Slim Trousers',category:'Trousers',price:2999,oldPrice:0,description:'A versatile tailored trouser for a polished everyday look.',sizes:['30','32','34','36'],colors:['Black','Beige'],images:['https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=900&q=80'],new:true,best:false}
 ];
 async function getProducts(){return await StoreAPI.getProducts()}
-// Normalize Google Drive share links to image-friendly thumbnail URLs.
-function productImageUrl(value){
+// Robust Google Drive image handling. Try multiple public image endpoints because
+// Drive's thumbnail/uc endpoints can behave differently when embedded in <img>.
+function driveFileId(value){
   if(!value)return '';
   const raw=String(value).trim();
-  try{const u=new URL(raw);let id=u.searchParams.get('id');if(!id){const m=u.pathname.match(/\/file\/d\/([^/]+)/);if(m)id=m[1];}if(id&&u.hostname.endsWith('drive.google.com'))return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;}catch(e){}
-  return raw;
+  try{
+    const u=new URL(raw);
+    if(!/(^|\.)drive\.google\.com$/i.test(u.hostname) && !/(^|\.)googleusercontent\.com$/i.test(u.hostname))return '';
+    let id=u.searchParams.get('id');
+    if(!id){const m=u.pathname.match(/\/(?:file\/d|d)\/([^/]+)/);if(m)id=m[1];}
+    if(!id && u.hostname.includes('googleusercontent.com')){const m=u.pathname.match(/\/d\/([^/]+)/);if(m)id=m[1];}
+    return id||'';
+  }catch(e){return '';}
+}
+function productImageCandidates(value){
+  const raw=String(value||'').trim();
+  if(!raw)return [];
+  const id=driveFileId(raw);
+  if(!id)return [raw];
+  return [
+    `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w1600`,
+    `https://drive.google.com/uc?export=view&id=${encodeURIComponent(id)}`,
+    `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`,
+    raw
+  ].filter((x,i,a)=>a.indexOf(x)===i);
 }
 function productImageAttrs(value,alt='Product image'){
-  const primary=productImageUrl(value),fallback=String(value||'');
-  return `src="${primary}" data-fallback="${fallback}" referrerpolicy="no-referrer" onerror="if(this.dataset.fallback && this.src!==this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback=''}else{this.style.display='none'}" alt="${String(alt).replace(/"/g,'&quot;')}"`;
+  const candidates=productImageCandidates(value);
+  const first=candidates[0]||'';
+  const encoded=JSON.stringify(candidates).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const safeAlt=String(alt).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  return `src="${first.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" data-image-candidates="${encoded}" data-image-index="0" onerror="(function(img){var a=JSON.parse(img.getAttribute('data-image-candidates')||'[]');var i=Number(img.getAttribute('data-image-index')||0)+1;img.setAttribute('data-image-index',i);if(i<a.length){img.src=a[i]}else{img.onerror=null;img.classList.add('image-unavailable');img.alt='Image unavailable';img.removeAttribute('src')}})(this)" alt="${safeAlt}">`;
 }
 function productCard(p){const img=p.images?.[0]||'';return `<article class="product-card"><a class="product-photo" href="product.html?id=${encodeURIComponent(p.id)}"><img loading="lazy" ${productImageAttrs(img,p.name)}></a><button class="wish" onclick="event.preventDefault();Store.addWish('${p.id}');this.textContent=Store.wishlist().includes('${p.id}')?'♥':'♡'" aria-label="Add to wishlist">♡</button><div class="product-meta"><p class="product-name">${p.name}</p><span class="product-price">₹${Number(p.price).toLocaleString('en-IN')}</span>${p.oldPrice?`<span class="old-price">₹${Number(p.oldPrice).toLocaleString('en-IN')}</span>`:''}</div></article>`}
 async function renderHome(){const p=await getProducts();const n=document.getElementById('home-new'),b=document.getElementById('home-best');if(n)n.innerHTML=p.filter(x=>x.new).slice(0,4).map(productCard).join('')||'<p class="muted">New arrivals will appear here soon.</p>';if(b)b.innerHTML=p.filter(x=>x.best).slice(0,4).map(productCard).join('')||'<p class="muted">Featured pieces will appear here soon.</p>';const c=document.getElementById('home-categories');if(c)c.innerHTML=['Wedding Wear','Sherwanis','Designer Suits','Blazers','Kurta Sets'].map((x,i)=>`<a class="category-card" href="${['wedding-wear.html','sherwani.html','designer-suits.html','blazers.html','kurta-sets.html'][i]}"><img loading="lazy" src="${['photo-1594938298603-c8148c4dae35','photo-1598033129183-c4f50c736f10','photo-1617127365659-c47fa864d8bc','photo-1591047139829-d91aecb6caea','photo-1618354691373-d851c5c3a990'][i] ? 'https://images.unsplash.com/'+['photo-1594938298603-c8148c4dae35','photo-1598033129183-c4f50c736f10','photo-1617127365659-c47fa864d8bc','photo-1591047139829-d91aecb6caea','photo-1618354691373-d851c5c3a990'][i]+'?auto=format&fit=crop&w=700&q=80':''}" alt=""><span>${x.toUpperCase()}</span></a>`).join('')}
