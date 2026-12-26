@@ -62,7 +62,7 @@ function requireAdmin_(token){if(!token||!CacheService.getScriptCache().get('adm
 function saveProduct_(p){
   if(!p||!p.id||!p.name||!p.category||!(Number(p.price)>=0))throw new Error('Missing or invalid product fields.');
   const folder=DriveApp.getFolderById(CFG.DRIVE_FOLDER_ID),urls=[];
-  (p.images||[]).forEach(img=>{const bytes=Utilities.base64Decode(img.data);const blob=Utilities.newBlob(bytes,img.mimeType,img.name);const file=folder.createFile(blob);file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);urls.push('https://drive.google.com/uc?export=view&id='+file.getId());});
+  (p.images||[]).forEach(img=>{const bytes=Utilities.base64Decode(img.data);const blob=Utilities.newBlob(bytes,img.mimeType,img.name);const file=folder.createFile(blob);file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);urls.push('https://drive.google.com/thumbnail?id='+file.getId()+'&sz=w1600');});
   const sh=sheet_('Products'),values=sh.getDataRange().getValues(),headers=values[0],idx=values.findIndex((r,i)=>i>0&&String(r[0])===String(p.id));
   const row={id:p.id,name:p.name,category:p.category,price:Number(p.price),oldPrice:Number(p.oldPrice||0),description:p.description||'',sizes:JSON.stringify(p.sizes||[]),colors:JSON.stringify(p.colors||[]),images:JSON.stringify(urls),new:!!p.new,best:!!p.best,published:true,createdAt:new Date().toISOString()};
   const arr=headers.map(h=>row[h]??'');if(idx>0)sh.getRange(idx+1,1,1,arr.length).setValues([arr]);else sh.appendRow(arr);
